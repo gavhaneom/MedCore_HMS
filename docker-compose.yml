@@ -1,0 +1,49 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: medcore-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-medcore_hms}
+      MYSQL_USER: ${MYSQL_USER:-medcore}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-change_me_db_password}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-change_me_root_password}
+    ports:
+      - "3307:3306"
+    volumes:
+      - medcore_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${MYSQL_ROOT_PASSWORD:-change_me_root_password}"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+
+  backend:
+    build: ./backend
+    container_name: medcore-backend
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: ${MYSQL_DATABASE:-medcore_hms}
+      DB_USER: ${MYSQL_USER:-medcore}
+      DB_PASSWORD: ${MYSQL_PASSWORD:-change_me_db_password}
+      JWT_SECRET: ${JWT_SECRET:-change_this_to_a_long_random_secret_at_least_32_bytes}
+    ports:
+      - "8080:8080"
+
+  frontend:
+    build: ./frontend
+    container_name: medcore-frontend
+    depends_on:
+      - backend
+    environment:
+      VITE_API_URL: ${VITE_API_URL:-http://localhost:8080/api}
+    ports:
+      - "5173:5173"
+
+volumes:
+  medcore_mysql_data:
